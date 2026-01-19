@@ -2,68 +2,161 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Инструмент расчета v1.0</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Инфляционный калькулятор (Бензин АИ-95)</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root { --prm: #2563eb; --bg: #f8fafc; }
-        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; }
-        .wrapper { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
-        h1 { font-size: 1.25rem; margin-bottom: 1.5rem; color: #1e293b; text-align: center; }
-        .field { margin-bottom: 1rem; }
-        label { display: block; font-size: 0.875rem; margin-bottom: 0.5rem; color: #64748b; }
-        input { width: 100%; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; outline: none; transition: border 0.2s; }
-        input:focus { border-color: var(--prm); }
-        button { width: 100%; padding: 0.75rem; background: var(--prm); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; margin-top: 1rem; }
-        .res-box { margin-top: 1.5rem; padding: 1rem; background: #eff6ff; border-radius: 8px; text-align: center; }
-        canvas { margin-top: 1.5rem; }
+        :root { --prm: #059669; --bg: #f0fdf4; }
+        body { font-family: system-ui, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; color: #064e3b; }
+        .wrapper { background: white; padding: 2rem; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); width: 100%; max-width: 650px; }
+        h1 { font-size: 1.5rem; text-align: center; margin-bottom: 0.5rem; color: #065f46; }
+        p.subtitle { text-align: center; font-size: 0.9rem; color: #6b7280; margin-bottom: 2rem; }
+        
+        .setup-section { margin-bottom: 2rem; padding: 1rem; background: #f9fafb; border-radius: 12px; }
+        select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 1rem; cursor: pointer; }
+        
+        .salary-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; animation: fadeIn 0.4s ease forwards; }
+        .year-label { min-width: 45px; font-weight: 700; color: #374151; }
+        input[type="number"] { flex: 1; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; }
+        .radio-group { display: flex; gap: 10px; background: #f3f4f6; padding: 5px 10px; border-radius: 8px; }
+        .radio-group label { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+        
+        button { width: 100%; padding: 14px; background: var(--prm); color: white; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 1.5rem; font-size: 1rem; transition: transform 0.1s; }
+        button:hover { background: #047857; }
+        button:active { transform: scale(0.98); }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        canvas { margin-top: 2rem; border-top: 1px solid #e5e7eb; padding-top: 1.5rem; }
     </style>
 </head>
 <body>
-    <div class="wrapper">
-        <h1>Калькулятор эффективности</h1>
-        <div class="field">
-            <label>Входной параметр 1 (ед.):</label>
-            <input type="number" id="v1" value="50">
-        </div>
-        <div class="field">
-            <label>Входной параметр 2 (коэф.):</label>
-            <input type="number" id="v2" value="1.5" step="0.1">
-        </div>
-        <button onclick="run()">Рассчитать результат</button>
-        <div class="res-box" id="out">Итого: 75.00</div>
-        <canvas id="chart"></canvas>
+
+<div class="wrapper">
+    <h1>Платежеспособность в литрах АИ-95</h1>
+    <p class="subtitle">Сколько бензина вы могли купить на зарплату в разные годы?</p>
+
+    <div class="setup-section">
+        <label style="display:block; margin-bottom:8px; font-weight:600;">Год начала карьеры:</label>
+        <select id="startYear" onchange="generateFields()">
+            <option value="" disabled selected>Нажмите, чтобы выбрать год...</option>
+        </select>
     </div>
 
+    <div id="salaryInputs"></div>
+
+    <button id="calcBtn" style="display:none;" onclick="showGraph()">Показать график платежеспособности</button>
+    
+    <canvas id="mainChart"></canvas>
+</div>
+
 <script>
-    let chart;
-    function run() {
-        const a = parseFloat(document.getElementById('v1').value) || 0;
-        const b = parseFloat(document.getElementById('v2').value) || 0;
+    // Справочник цен на бензин АИ-95 (руб/литр)
+    const gasPrices = {
+        2015: 35.90, 2016: 38.10, 2017: 40.50, 2018: 43.60, 
+        2019: 45.80, 2020: 47.20, 2021: 50.40, 2022: 51.50, 
+        2023: 55.20, 2024: 58.40, 2025: 62.50, 2026: 67.00
+    };
+
+    const currentYear = 2026;
+    const startYearSelect = document.getElementById('startYear');
+    const inputsContainer = document.getElementById('salaryInputs');
+    const calcBtn = document.getElementById('calcBtn');
+    let myChart = null;
+
+    // Заполняем выпадающий список
+    for (let y = 2015; y <= currentYear; y++) {
+        let opt = document.createElement('option');
+        opt.value = y;
+        opt.innerHTML = y + ' год';
+        startYearSelect.appendChild(opt);
+    }
+
+    function generateFields() {
+        const startYear = parseInt(startYearSelect.value);
+        inputsContainer.innerHTML = '<h3 style="margin-bottom:15px; font-size:1.1rem;">Ваш доход:</h3>';
         
-        // ВАША ФОРМУЛА ТУТ:
-        const result = a * b; 
-        
-        document.getElementById('out').innerHTML = `<strong>Результат: ${result.toFixed(2)}</strong>`;
-        
-        const ctx = document.getElementById('chart').getContext('2d');
-        if (chart) chart.destroy();
-        chart = new Chart(ctx, {
+        for (let y = startYear; y <= currentYear; y++) {
+            const row = document.createElement('div');
+            row.className = 'salary-row';
+            row.innerHTML = `
+                <div class="year-label">${y}</div>
+                <input type="number" placeholder="Сумма" class="annual-val" data-year="${y}">
+                <div class="radio-group">
+                    <label><input type="radio" name="type_${y}" value="month" checked> в мес.</label>
+                    <label><input type="radio" name="type_${y}" value="year"> в год</label>
+                </div>
+            `;
+            inputsContainer.appendChild(row);
+        }
+        calcBtn.style.display = 'block';
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    function showGraph() {
+        const rows = document.querySelectorAll('.salary-row');
+        const labels = [];
+        const litersData = [];
+
+        rows.forEach(row => {
+            const year = row.querySelector('input').dataset.year;
+            let salaryValue = parseFloat(row.querySelector('input').value) || 0;
+            const type = row.querySelector(`input[name="type_${year}"]:checked`).value;
+            
+            // Считаем именно месячную зарплату для наглядности (литров в месяц)
+            let monthlySalary = (type === 'year') ? salaryValue / 12 : salaryValue;
+            
+            // Расчет: Зарплата / Цена бензина в этом году
+            let liters = monthlySalary / gasPrices[year];
+            
+            labels.push(year);
+            litersData.push(liters.toFixed(1));
+        });
+
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if (myChart) myChart.destroy();
+
+        myChart = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: ['Старт', 'Этап 1', 'Этап 2', 'Итог'],
+                labels: labels,
                 datasets: [{
-                    label: 'Прогноз роста',
-                    data: [a, a * 1.1, a * 1.2, result],
-                    borderColor: '#2563eb',
-                    tension: 0.3,
+                    label: 'Литров АИ-95 на 1 зарплату',
+                    data: litersData,
+                    borderColor: '#059669',
+                    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                    borderWidth: 3,
                     fill: true,
-                    backgroundColor: 'rgba(37, 99, 235, 0.1)'
+                    tension: 0.3,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#059669'
                 }]
             },
-            options: { plugins: { legend: { display: false } } }
+            options: {
+                responsive: true,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ` Можно купить: ${context.raw} л.`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Количество литров' }
+                    }
+                }
+            }
         });
+        
+        // Скролл к графику
+        setTimeout(() => {
+            document.getElementById('mainChart').scrollIntoView({ behavior: 'smooth' });
+        }, 100);
     }
-    run();
 </script>
+
 </body>
 </html>
