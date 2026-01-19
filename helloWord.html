@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Инструмент расчета v1.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --prm: #2563eb; --bg: #f8fafc; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; }
+        .wrapper { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h1 { font-size: 1.25rem; margin-bottom: 1.5rem; color: #1e293b; text-align: center; }
+        .field { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.875rem; margin-bottom: 0.5rem; color: #64748b; }
+        input { width: 100%; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; outline: none; transition: border 0.2s; }
+        input:focus { border-color: var(--prm); }
+        button { width: 100%; padding: 0.75rem; background: var(--prm); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; margin-top: 1rem; }
+        .res-box { margin-top: 1.5rem; padding: 1rem; background: #eff6ff; border-radius: 8px; text-align: center; }
+        canvas { margin-top: 1.5rem; }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <h1>Калькулятор эффективности</h1>
+        <div class="field">
+            <label>Входной параметр 1 (ед.):</label>
+            <input type="number" id="v1" value="50">
+        </div>
+        <div class="field">
+            <label>Входной параметр 2 (коэф.):</label>
+            <input type="number" id="v2" value="1.5" step="0.1">
+        </div>
+        <button onclick="run()">Рассчитать результат</button>
+        <div class="res-box" id="out">Итого: 75.00</div>
+        <canvas id="chart"></canvas>
+    </div>
+
+<script>
+    let chart;
+    function run() {
+        const a = parseFloat(document.getElementById('v1').value) || 0;
+        const b = parseFloat(document.getElementById('v2').value) || 0;
+        
+        // ВАША ФОРМУЛА ТУТ:
+        const result = a * b; 
+        
+        document.getElementById('out').innerHTML = `<strong>Результат: ${result.toFixed(2)}</strong>`;
+        
+        const ctx = document.getElementById('chart').getContext('2d');
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Старт', 'Этап 1', 'Этап 2', 'Итог'],
+                datasets: [{
+                    label: 'Прогноз роста',
+                    data: [a, a * 1.1, a * 1.2, result],
+                    borderColor: '#2563eb',
+                    tension: 0.3,
+                    fill: true,
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)'
+                }]
+            },
+            options: { plugins: { legend: { display: false } } }
+        });
+    }
+    run();
+</script>
+</body>
+</html>
